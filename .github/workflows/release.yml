@@ -15,6 +15,10 @@ jobs:
   # "release" is a job, you can name it anything you want
   release:
 
+    # the packager creates the GitHub release and uploads the zip + release.json to it
+    permissions:
+      contents: write
+
     # we can run our steps on pretty much anything, but the "ubuntu-latest" image is a safe bet
     runs-on: ubuntu-latest
 
