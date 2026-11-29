@@ -296,10 +296,25 @@ do
 		end
 	end
 
+	-- Which bank to show first: the account bank when talking to an account banker,
+	-- or when the character bank can't be viewed from here.
+	function bank:GetInitialBankType()
+		if addon:IsAccountBankInteraction(addon.bankInteractionType)
+			or (C_Bank.CanViewBank and not C_Bank.CanViewBank(Enum.BankType.Character)) then
+			return Enum.BankType.Account
+		end
+		return Enum.BankType.Character
+	end
+
 	function bank:PreOpen()
 		self.hooks[BankFrame].Show(BankFrame)
 		if addon.hasBankTabs then
-			self:SetActiveBankType(Enum.BankType.Character)
+			local bankType = self:GetInitialBankType()
+			self:SetActiveBankType(bankType)
+			local frame = self:GetFrame()
+			if frame.ShowReagentTab and frame.isReagentBank ~= (bankType == Enum.BankType.Account) then
+				frame:ShowReagentTab(bankType == Enum.BankType.Account)
+			end
 		elseif addon.hasReagentBank and addon.db.profile.autoDeposit and not IsModifierKeyDown() then
 			DepositReagentBank()
 		end

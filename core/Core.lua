@@ -466,8 +466,9 @@ do
 	function addon:UpdateInteractingFrame(event, kind)
 		local new
 		if event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" then
-			if kind == Enum.PlayerInteractionType.Banker then
+			if addon:IsBankInteraction(kind) then
 				new = "BANKFRAME"
+				self.bankInteractionType = kind
 			elseif kind == Enum.PlayerInteractionType.Merchant or
 			kind == Enum.PlayerInteractionType.Auctioneer or
 			kind == Enum.PlayerInteractionType.BlackMarketAuctioneer or
@@ -481,6 +482,7 @@ do
 			local old = current
 			current = new
 			self.atBank = (current == "BANKFRAME")
+			if not self.atBank then self.bankInteractionType = nil end
 			if self.db.profile.virtualStacks.notWhenTrading ~= 0 then
 				self:SendMessage('AdiBags_FiltersChanged', true)
 			end

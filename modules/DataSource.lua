@@ -117,7 +117,7 @@ end
 
 function mod:BANKFRAME_OPENED(e, kind)
 	if addon.isRetail or addon.isWrath or addon.isCata then
-		if kind == Enum.PlayerInteractionType.Banker then
+		if addon:IsBankInteraction(kind) then
 			self.atBank = true
 			return self:Update()
 		end
@@ -129,7 +129,7 @@ end
 
 function mod:BANKFRAME_CLOSED(e, kind)
 	if addon.isRetail or addon.isWrath or addon.isCata then
-		if kind == Enum.PlayerInteractionType.Banker then
+		if addon:IsBankInteraction(kind) then
 			self.atBank = false
 			return self:Update()
 		end

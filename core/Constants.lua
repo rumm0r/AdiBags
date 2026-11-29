@@ -56,6 +56,22 @@ else
 end
 addon.KEYRING_CONTAINER = addon.hasKeyring and Enum.BagIndex.Keyring or nil
 
+-- Bank interactions. Newer clients (WoW Forever, Retail 11.2+) open the bank through
+-- CharacterBanker and AccountBanker as well as the classic Banker type.
+do
+	local types = Enum.PlayerInteractionType or {}
+	local bankTypes = {}
+	for _, key in ipairs({ "Banker", "CharacterBanker", "AccountBanker" }) do
+		if types[key] then bankTypes[types[key]] = key end
+	end
+	function addon:IsBankInteraction(kind)
+		return kind ~= nil and bankTypes[kind] ~= nil
+	end
+	function addon:IsAccountBankInteraction(kind)
+		return kind ~= nil and bankTypes[kind] == "AccountBanker"
+	end
+end
+
 --<GLOBALS
 local _G = _G
 local BACKPACK_CONTAINER = _G.BACKPACK_CONTAINER or ( Enum.BagIndex and Enum.BagIndex.Backpack ) or 0
