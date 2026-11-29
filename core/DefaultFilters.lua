@@ -323,17 +323,19 @@ function addon:SetupDefaultFilters()
 		end
 
 		function itemCat:GetOptions()
-			local values = {
-				[TRADE_GOODS] = TRADE_GOODS,
-				[CONSUMMABLE] = CONSUMMABLE,
-				[MISCELLANEOUS] = MISCELLANEOUS,
-				[RECIPE] = RECIPE,
-			}
+			-- Item classes a client doesn't have (e.g. glyphs, and gems, on WoW Forever's vanilla
+			-- content) have no name: GetItemClassInfo returns nil. Only list the ones that exist.
+			local values = {}
+			local function add(name) if name then values[name] = name end end
+			add(TRADE_GOODS)
+			add(CONSUMMABLE)
+			add(MISCELLANEOUS)
+			add(RECIPE)
 			if addon.isBCC then
-				values[GEM] = GEM
+				add(GEM)
 			elseif not addon.isClassic then
-				values[GEM] = GEM
-				values[GLYPH] = GLYPH
+				add(GEM)
+				add(GLYPH)
 			end
 
 			return {
@@ -350,6 +352,7 @@ function addon:SetupDefaultFilters()
 					type = 'toggle',
 					width = 'double',
 					order = 20,
+					hidden = GEM == nil,
 				},
 				mergeGlyphs = {
 					name = L['Glyphs are trade/crafting goods'],
@@ -357,6 +360,7 @@ function addon:SetupDefaultFilters()
 					type = 'toggle',
 					width = 'double',
 					order = 30,
+					hidden = GLYPH == nil,
 				},
 				splitExpansion = {
 					name = L['Split trade/crafting goods by expansion'],
