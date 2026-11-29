@@ -1150,6 +1150,19 @@ function containerProto:RedispatchAllItems()
 	end
 	self:SendMessage('AdiBags_PostFilter', self)
 
+	-- DispatchItem reuses the button already bound to a slot. If the item in that slot changed
+	-- since the last update (e.g. a sort swapped two items while a full re-layout was pending),
+	-- the reused button still caches the old item: make it re-read the slot.
+	local buttons = self.buttons
+	for _, pending in ipairs({ self.added, self.changed }) do
+		for slotId in pairs(pending) do
+			local button = buttons[slotId]
+			if button then
+				button:FullUpdate()
+			end
+		end
+	end
+
 	self:SendMessage('AdiBags_PostContentUpdate', self, self.added, self.removed, self.changed)
 	wipe(self.added)
 	wipe(self.removed)
