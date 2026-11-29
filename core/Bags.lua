@@ -283,16 +283,21 @@ do
 		return self:IsEnabled() and addon:GetInteractingWindow() == "BANKFRAME"
 	end
 
-	-- Bank-tab clients: keep Blizzard's hidden bank frame on the bank type AdiBags is showing.
-	-- Right-click deposits use BankFrame:GetActiveBankType(), and on WoW Forever selecting the
-	-- character tab is also what claims the free first bank tab for a new character.
-	function bank:SetActiveBankType(bankType)
-		if not addon.hasBankTabs or not BankFrame.SetTab or not BankFrame.TabIDToBankType then return end
-		if addon:GetInteractingWindow() ~= "BANKFRAME" then return end
-		for tabID, tabBankType in pairs(BankFrame.TabIDToBankType) do
-			if tabBankType == bankType then
-				return BankFrame:SetTab(tabID)
-			end
+	-- IMPORTANT (taint): never write to BankFrame / BankPanel state (e.g. BankFrame:SetTab()).
+	-- Blizzard's item button reads BankFrame:GetActiveBankType() on *every* right-click and
+	-- passes it to C_Container.UseContainerItem; a value written by addon code taints that
+	-- call and the game blocks using items ("blocked from an action only available to the
+	-- Blizzard UI"). Left alone, the bank type stays nil, which UseContainerItem accepts.
+
+	-- Blizzard's Forever bank frame claims the free first bank tab when its tab is selected.
+	-- AdiBags hides that frame, so do the same thing directly (only when it costs nothing).
+	function bank:ClaimFreeBankTab()
+		if not addon.hasBankTabs or not C_Bank.PurchaseBankTab then return end
+		local bankType = Enum.BankType.Character
+		if (C_Bank.FetchNumPurchasedBankTabs(bankType) or 0) > 0 then return end
+		local tabData = C_Bank.FetchNextPurchasableBankTabData(bankType)
+		if tabData and (tabData.tabCost or 1) == 0 then
+			C_Bank.PurchaseBankTab(bankType)
 		end
 	end
 
@@ -309,8 +314,8 @@ do
 	function bank:PreOpen()
 		self.hooks[BankFrame].Show(BankFrame)
 		if addon.hasBankTabs then
+			self:ClaimFreeBankTab()
 			local bankType = self:GetInitialBankType()
-			self:SetActiveBankType(bankType)
 			local frame = self:GetFrame()
 			if frame.ShowReagentTab and frame.isReagentBank ~= (bankType == Enum.BankType.Account) then
 				frame:ShowReagentTab(bankType == Enum.BankType.Account)

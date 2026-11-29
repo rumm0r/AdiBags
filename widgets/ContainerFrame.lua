@@ -592,9 +592,6 @@ function containerProto:ShowReagentTab(show)
 
 	local secondaryTitle = addon.hasBankTabs and ACCOUNT_BANK_PANEL_TITLE or REAGENT_BANK
 	self.Title:SetText(show and secondaryTitle or L["Bank"])
-	if addon.hasBankTabs and self.bagObject and self.bagObject.SetActiveBankType then
-		self.bagObject:SetActiveBankType(show and Enum.BankType.Account or Enum.BankType.Character)
-	end
 	self.BagSlotButton:SetEnabled(not show)
 	if show and self.BagSlotPanel:IsShown() then
 		self.BagSlotPanel:Hide()
