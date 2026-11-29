@@ -963,8 +963,9 @@ end
 
 function containerProto:DispatchItem(slotData, fullUpdate)
 	local slotId = slotData.slotId
-	-- Keys still show up in the bag window, but empty keyring slots are not free space.
-	if addon.KEYRING_CONTAINER and slotData.bag == addon.KEYRING_CONTAINER and not slotData.link then
+	-- Keys always show up in the bag window; empty keyring slots only if the option is on.
+	if addon.KEYRING_CONTAINER and slotData.bag == addon.KEYRING_CONTAINER and not slotData.link
+		and not addon.db.profile.virtualStacks.keyringFreeSpace then
 		return self:RemoveSlot(slotId)
 	end
 	local sectionName, category, filterName, shouldStack, stackHint = self:FilterSlot(slotData)

@@ -104,6 +104,7 @@ function mod:OnEnable()
 		created = true
 	end
 	self:RegisterBucketEvent('BAG_UPDATE', 0.5, "Update")
+	self:RegisterMessage('AdiBags_FiltersChanged', 'Update')
 	if addon.isRetail or addon.isWrath or addon.isCata then
 		self:RegisterEvent('PLAYER_INTERACTION_MANAGER_FRAME_SHOW', 'BANKFRAME_OPENED')
 		self:RegisterEvent('PLAYER_INTERACTION_MANAGER_FRAME_HIDE', 'BANKFRAME_CLOSED')
@@ -172,8 +173,9 @@ local function BuildSpaceString(bags)
 	wipe(free)
 	for bag in pairs(bags) do
 		local bagSize = GetContainerNumSlots(bag)
-		-- The keyring only holds keys: leave it out of the free space count.
-		if addon.KEYRING_CONTAINER and bag == addon.KEYRING_CONTAINER then
+		-- The keyring only holds keys: leave it out of the free space count unless asked for.
+		if addon.KEYRING_CONTAINER and bag == addon.KEYRING_CONTAINER
+			and not addon.db.profile.virtualStacks.keyringFreeSpace then
 			bagSize = 0
 		end
 		if bagSize and bagSize > 0 then

@@ -656,6 +656,14 @@ local function GetOptions()
 								type = 'toggle',
 								arg = {'virtualStacks', 'freeSpace'},
 							},
+							keyringFreeSpace = {
+								name = L['Show keyring free space'],
+								desc = L['Show empty keyring slots in the bag window and count them in the free space display.'],
+								order = 11,
+								type = 'toggle',
+								arg = {'virtualStacks', 'keyringFreeSpace'},
+								hidden = function() return not addon.KEYRING_CONTAINER end,
+							},
 							others = {
 								name = L['Merge unstackable items'],
 								desc = L['Show only one slot of items that cannot be stacked.'],
