@@ -3,14 +3,18 @@
 Unofficial port of [AdiBags](https://github.com/AdiAddons/AdiBags) by Adirelle to WoW Forever (1.60.1, interface 16001).
 Install with WowUp (Get Addons → Install from URL → `https://github.com/rumm0r/adibags`) or unzip both folders into `Interface/AddOns`.
 
-## v1.10.29-forever10
+## v1.10.29-forever11
+
+### Fixes
+- Fixed the bank closing when you click its **S** (sort) button, or the backpack's S button while at the bank. Sorting now keeps your windows open.
+- Fixed wrong item icons in the bank after sorting: items the sort swapped could keep showing each other's icon until the bank was reopened.
+
+## v1.10.29-forever10 (previous)
 
 ### Fixes
 - Fixed the options window failing to open with "DefaultFilters.lua: table index is nil". Item categories that don't exist in WoW Forever (glyphs, gems) are no longer listed, and their "count as trade goods" options are hidden.
-- Fixed wrong item icons in the bank after sorting: items the sort swapped could keep showing each other's icon until the bank was reopened.
-- Fixed the bank closing when you click its **S** (sort) button, or the backpack's S button while at the bank. Sorting now keeps your windows open.
 
-## v1.10.29-forever9 (previous)
+## v1.10.29-forever9
 
 ### Fixes
 - Opening a mailbox, merchant, trade or auction house window no longer risks "blocked from an action only available to the Blizzard UI". AdiBags no longer replaces Blizzard's bag functions; it hides Blizzard's bag windows and follows them instead.
