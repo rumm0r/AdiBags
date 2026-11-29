@@ -329,11 +329,7 @@ function buttonProto:FullUpdate()
 	self.dirty = true
 	addon:Debug("Full Update", self.itemLink)
 	-- TODO(lobato): Test if this is still needed
-	if self.bag == REAGENTBAG_CONTAINER then
-		self.bagFamily = 2048
-	else
-		self.bagFamily = select(2, GetContainerNumFreeSlots(bag))
-	end
+	self.bagFamily = addon:GetBagFamily(bag)
 
 	self:Update()
 end

@@ -398,6 +398,26 @@ function addon.GetItemFamily(item)
 	end
 end
 
+-- Bag family of a container, for free-space purposes.
+-- The game reports the reagent bag (and, on WoW Forever, the keyring) as a regular bag
+-- (family 0), but neither can hold ordinary items such as quest items. Treat them as
+-- special bags so their empty slots are never counted as general free space.
+local KEYRING_FAMILY, REAGENTBAG_FAMILY = 0x00100, 0x00800
+function addon:GetBagFamily(bag)
+	if addon.KEYRING_CONTAINER and bag == addon.KEYRING_CONTAINER then
+		return KEYRING_FAMILY
+	end
+	if addon.isRetail and Enum.BagIndex and bag == Enum.BagIndex.ReagentBag then
+		return REAGENTBAG_FAMILY
+	end
+	return select(2, GetContainerNumFreeSlots(bag)) or 0
+end
+
+-- Can an item of this family go into a bag of that family?
+function addon:CanBagHoldFamily(bagFamily, itemFamily)
+	return bagFamily == 0 or band(bagFamily, itemFamily or 0) ~= 0
+end
+
 function addon:GetFamilyTag(family)
 	if family and family ~= 0 then
 		for mask, tag in pairs(FAMILY_TAGS) do

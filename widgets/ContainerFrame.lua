@@ -641,11 +641,12 @@ end
 local function FindBagWithRoom(self, itemFamily)
 	local fallback
 	for bag in pairs(self:GetBagIds()) do
-		local numFree, family = GetContainerNumFreeSlots(bag)
+		local numFree = GetContainerNumFreeSlots(bag)
+		local family = addon:GetBagFamily(bag)
 		if numFree and numFree > 0 then
-			if family and band(family, itemFamily) ~= 0 then
+			if family ~= 0 and band(family, itemFamily or 0) ~= 0 then
 				return bag
-			elseif not fallback then
+			elseif family == 0 and not fallback then
 				fallback = bag
 			end
 		end
@@ -761,10 +762,7 @@ function containerProto:UpdateContent(bag)
 	local added, removed, changed = self.added, self.removed, self.changed
 	local content = self.content[bag]
 	local newSize = self:GetBagIds()[bag] and GetContainerNumSlots(bag) or 0
-	local _, bagFamily = GetContainerNumFreeSlots(bag)
-	if bag == REAGENTBAG_CONTAINER then
-		bagFamily = 2048
-	end
+	local bagFamily = addon:GetBagFamily(bag)
 	content.family = bagFamily
 	for slot = 1, newSize do
 		local itemId = GetContainerItemID(bag, slot)

@@ -106,8 +106,10 @@ do
 		addon:Debug('FindSlotForItem', itemId, GetItemInfo(itemId), 'count=', itemCount, 'maxStack=', maxStack, 'family=', itemFamily, 'bags:', unpack(bags))
 		local bestBag, bestSlot, bestScore
 		for i, bag in pairs(bags) do
-			local scoreBonus = band(select(2, GetContainerNumFreeSlots(bag)) or 0, itemFamily) ~= 0 and maxStack or 0
-			for slot = 1, GetContainerNumSlots(bag) do
+			local bagFamily = addon:GetBagFamily(bag)
+			local scoreBonus = band(bagFamily, itemFamily or 0) ~= 0 and maxStack or 0
+			local numSlots = addon:CanBagHoldFamily(bagFamily, itemFamily) and GetContainerNumSlots(bag) or 0
+			for slot = 1, numSlots do
 				local texture, slotCount, locked = addon:GetContainerItemTextureCountLocked(bag, slot)
 				if not locked and (not texture or GetContainerItemID(bag, slot) == GetContainerItemID(bag, slot)) then
 					slotCount = slotCount or 0
