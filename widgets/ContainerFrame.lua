@@ -963,6 +963,10 @@ end
 
 function containerProto:DispatchItem(slotData, fullUpdate)
 	local slotId = slotData.slotId
+	-- Keys still show up in the bag window, but empty keyring slots are not free space.
+	if addon.KEYRING_CONTAINER and slotData.bag == addon.KEYRING_CONTAINER and not slotData.link then
+		return self:RemoveSlot(slotId)
+	end
 	local sectionName, category, filterName, shouldStack, stackHint = self:FilterSlot(slotData)
 	assert(sectionName, "sectionName is nil, item: "..(slotData.link or "none"))
 	local stackKey = shouldStack and stackHint or nil
@@ -1030,7 +1034,9 @@ function containerProto:UpdateButtons()
 
 	local buttons = self.buttons
 	for slotId in pairs(changed) do
-		buttons[slotId]:FullUpdate()
+		if buttons[slotId] then
+			buttons[slotId]:FullUpdate()
+		end
 	end
 
 	self:SendMessage('AdiBags_PostContentUpdate', self, added, removed, changed)

@@ -172,11 +172,14 @@ local function BuildSpaceString(bags)
 	wipe(free)
 	for bag in pairs(bags) do
 		local bagSize = GetContainerNumSlots(bag)
+		-- The keyring only holds keys: leave it out of the free space count.
+		if addon.KEYRING_CONTAINER and bag == addon.KEYRING_CONTAINER then
+			bagSize = 0
+		end
 		if bagSize and bagSize > 0 then
 			local bagFree = GetContainerNumFreeSlots(bag)
 			local bagFamily = addon:GetBagFamily(bag)
-			-- "Merge bag types" still keeps the keyring out: only keys fit there.
-			if mod.db.profile.mergeBags and not (addon.KEYRING_CONTAINER and bag == addon.KEYRING_CONTAINER) then bagFamily = 0 end
+			if mod.db.profile.mergeBags then bagFamily = 0 end
 			size[bagFamily] = (size[bagFamily] or 0) + bagSize
 			free[bagFamily] = (free[bagFamily] or 0) + bagFree
 		end
