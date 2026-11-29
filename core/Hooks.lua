@@ -45,6 +45,19 @@ local pairs = _G.pairs
 
 local hookedBags = {}
 addon.hookedBags = hookedBags
+
+-- Taint-safe bag hooks (Mainline-API clients: WoW Forever, Retail).
+-- Replacing Blizzard's bag functions (RawHook) taints every Blizzard code path that calls
+-- them, and anything restricted that runs afterwards gets blocked. Example: MailFrame_Show
+-- calls OpenAllBags() and then C_ChatInfo.PerformEmote(), so opening a mailbox would fail
+-- with "blocked from an action only available to the Blizzard UI".
+-- So on these clients Blizzard's functions always run untouched; Blizzard's own bag windows
+-- are hidden (reparented) and AdiBags only post-hooks them (hooksecurefunc).
+-- Blizzard's functions call each other (ToggleAllBags -> CloseBag/CloseBackpack, OpenBackpack ->
+-- OpenBag, ...). Post-hooks fire innermost first and outermost last, so each hook just records
+-- what was asked and the LAST request (the outermost call, i.e. what the player actually did)
+-- is applied on the next frame.
+addon.useSecureBagHooks = addon.isRetail
 local containersFrames = {}
 do
 	for i = 1, NUM_CONTAINER_FRAMES, 1 do
@@ -64,7 +77,12 @@ do
 		end
 	end
 
+	local function none() end
+
 	function IterateBuiltInContainers()
+		if addon.useSecureBagHooks then
+			return none
+		end
 		if addon:GetInteractingWindow() == "BANKFRAME" then
 			if addon.hasBankTabs then
 				local last = NUM_TOTAL_EQUIPPED_BAG_SLOTS
@@ -84,6 +102,10 @@ do
 end
 
 function addon:GetContainerFrame(id, spawn)
+	if addon.useSecureBagHooks then
+		-- Blizzard's own bag windows manage themselves in this mode.
+		return
+	end
 	for _, frame in pairs(containersFrames) do
 		if frame:IsShown() and frame:GetID() == id then
 			return frame
@@ -222,4 +244,100 @@ end
 
 function addon:CloseSpecialWindows()
 	return self:CloseAllBags()
+end
+
+--------------------------------------------------------------------------------
+-- Taint-safe hooks (see addon.useSecureBagHooks above)
+--------------------------------------------------------------------------------
+
+do
+	local UIHider
+	-- Hide (or restore) Blizzard's own bag windows. Not protected frames, so this is allowed anytime.
+	function addon:SetBlizzardBagFramesHidden(hidden)
+		if not UIHider then
+			UIHider = CreateFrame("Frame")
+			UIHider:Hide()
+		end
+		local parent = hidden and UIHider or UIParent
+		if _G.ContainerFrameCombinedBags then
+			_G.ContainerFrameCombinedBags:SetParent(parent)
+		end
+		for _, frame in pairs(containersFrames) do
+			frame:SetParent(parent)
+		end
+	end
+
+	local pending, pendingArg, scheduled = nil, nil, false
+
+	local function ApplyPending()
+		scheduled = false
+		local intent, arg = pending, pendingArg
+		pending, pendingArg = nil, nil
+		if not intent or not addon:IsEnabled() then return end
+		if intent == "toggleAll" then
+			addon:ToggleAllBags()
+		elseif intent == "openAll" then
+			addon:OpenAllBags()
+		elseif intent == "closeAll" then
+			addon:CloseAllBags()
+		elseif intent == "toggleBackpack" then
+			addon:ToggleBackpack()
+		elseif intent == "openBackpack" then
+			addon:OpenBackpack()
+		elseif intent == "closeBackpack" then
+			addon:CloseBackpack()
+		elseif intent == "toggleBag" then
+			addon:ToggleBag(arg)
+		elseif intent == "openBag" then
+			addon:OpenBag(arg)
+		elseif intent == "closeBag" then
+			addon:CloseBag(arg)
+		end
+	end
+
+	-- intent false = a call made on behalf of a window (merchant, mail, bank...): cancel whatever
+	-- the nested calls asked for; AdiBags_InteractingWindowChanged handles those cases.
+	local function Queue(intent, arg)
+		pending, pendingArg = intent, arg
+		if not scheduled then
+			scheduled = true
+			C_Timer.After(0, ApplyPending)
+		end
+	end
+
+	local handlers = {
+		ToggleAllBags = function() Queue("toggleAll") end,
+		OpenAllBags = function(requesterFrame) Queue(not requesterFrame and "openAll" or false) end,
+		CloseAllBags = function(requesterFrame) Queue(not requesterFrame and "closeAll" or false) end,
+		ToggleBackpack = function() Queue("toggleBackpack") end,
+		OpenBackpack = function() Queue("openBackpack") end,
+		CloseBackpack = function() Queue("closeBackpack") end,
+		ToggleBag = function(id) Queue("toggleBag", id) end,
+		OpenBag = function(id) Queue("openBag", id) end,
+		CloseBag = function(id) Queue("closeBag", id) end,
+	}
+
+	local installed = false
+	function addon:EnableSecureBagHooks()
+		self:SetBlizzardBagFramesHidden(true)
+		self.secureBagHooksActive = true
+		if installed then return end -- hooksecurefunc can't be undone; the flag turns them off
+		installed = true
+		for name, handler in pairs(handlers) do
+			if type(_G[name]) == "function" then
+				hooksecurefunc(name, function(...)
+					if addon.secureBagHooksActive then return handler(...) end
+				end)
+			end
+		end
+		hooksecurefunc("CloseSpecialWindows", function()
+			if addon.secureBagHooksActive then addon:CloseSpecialWindows() end
+		end)
+	end
+
+	function addon:DisableSecureBagHooks()
+		self.secureBagHooksActive = false
+		pending, pendingArg = nil, nil
+		self:SetBlizzardBagFramesHidden(false)
+	end
 end

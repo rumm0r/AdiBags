@@ -194,6 +194,9 @@ function addon:OnDisable()
 end
 
 function addon:EnableHooks()
+	if addon.useSecureBagHooks then
+		return self:EnableSecureBagHooks()
+	end
 	self:RawHook("OpenAllBags", true)
 	self:SecureHook("CloseAllBags")
 	self:RawHook("ToggleAllBags", true)
@@ -207,6 +210,9 @@ function addon:EnableHooks()
 end
 
 function addon:DisableHooks()
+	if addon.useSecureBagHooks then
+		return self:DisableSecureBagHooks()
+	end
 	self:Unhook("OpenAllBags")
 	self:Unhook("CloseAllBags")
 	self:Unhook("ToggleAllBags")

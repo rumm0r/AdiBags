@@ -60,7 +60,10 @@ function bagProto:OnEnable()
 		end
 		hookedBags[id] = self
 	end
-	CloseAllBags()
+	if not addon.useSecureBagHooks then
+		-- (Taint-safe mode hides Blizzard's bag windows instead of closing them.)
+		CloseAllBags()
+	end
 	if self.PostEnable then
 		self:PostEnable()
 	end
@@ -77,11 +80,12 @@ function bagProto:OnDisable()
 	for id in pairs(self.bagIds) do
 		hookedBags[id] = nil
 	end
-	if open then
-		OpenAllBags()
-	end
 	if self.PostDisable then
 		self:PostDisable()
+	end
+	if open then
+		-- hand the open bags back to Blizzard (after PostDisable restored its windows)
+		OpenAllBags()
 	end
 	self:Debug('Disabled')
 end
@@ -247,15 +251,24 @@ do
 
 	local function NOOP() end
 
+	-- Bank-tab clients (WoW Forever, Retail): Blizzard's BankFrame keeps all of its own scripts
+	-- and methods and simply lives under a hidden parent. Replacing them (as the older code
+	-- does) taints the UI panel manager that shows it. Left alone, Blizzard's code also selects
+	-- the bank tab securely, so right-click deposits get a proper bank type, and claims the free
+	-- first bank tab of a new character. AdiBags opens/closes from the interaction events.
+	local leaveBankFrameAlone = addon.hasBankTabs
+
 	function bank:PostEnable()
 		self:RegisterMessage('AdiBags_InteractingWindowChanged')
 
-		self:RawHookScript(BankFrame, "OnEvent", NOOP, true)
-		self:RawHookScript(BankFrame, "OnShow", NOOP, true)
-		self:RawHookScript(BankFrame, "OnHide", NOOP, true)
-		self:RawHook(BankFrame, "GetRight", "BankFrameGetRight", true)
-		self:Hook(BankFrame, "Show", "Open", true)
-		self:Hook(BankFrame, "Hide", "Close", true)
+		if not leaveBankFrameAlone then
+			self:RawHookScript(BankFrame, "OnEvent", NOOP, true)
+			self:RawHookScript(BankFrame, "OnShow", NOOP, true)
+			self:RawHookScript(BankFrame, "OnHide", NOOP, true)
+			self:RawHook(BankFrame, "GetRight", "BankFrameGetRight", true)
+			self:Hook(BankFrame, "Show", "Open", true)
+			self:Hook(BankFrame, "Hide", "Close", true)
+		end
 
 		BankFrame:SetParent(UIHider)
 
@@ -265,7 +278,7 @@ do
 	end
 
 	function bank:PostDisable()
-		if addon:GetInteractingWindow() == "BANKFRAME" then
+		if not leaveBankFrameAlone and addon:GetInteractingWindow() == "BANKFRAME" then
 			self.hooks[BankFrame].Show(BankFrame)
 		end
 		BankFrame:SetParent(UIParent)
@@ -303,7 +316,9 @@ do
 	end
 
 	function bank:PreOpen()
-		self.hooks[BankFrame].Show(BankFrame)
+		if not leaveBankFrameAlone then
+			self.hooks[BankFrame].Show(BankFrame)
+		end
 		if addon.hasBankTabs then
 			local bankType = self:GetInitialBankType()
 			local frame = self:GetFrame()
@@ -316,7 +331,10 @@ do
 	end
 
 	function bank:PostClose()
-		self.hooks[BankFrame].Hide(BankFrame)
+		if not leaveBankFrameAlone then
+			self.hooks[BankFrame].Hide(BankFrame)
+		end
+		-- Ends the bank interaction; Blizzard then hides its own BankFrame securely.
 		CloseBankFrame()
 	end
 
