@@ -289,17 +289,8 @@ do
 	-- call and the game blocks using items ("blocked from an action only available to the
 	-- Blizzard UI"). Left alone, the bank type stays nil, which UseContainerItem accepts.
 
-	-- Blizzard's Forever bank frame claims the free first bank tab when its tab is selected.
-	-- AdiBags hides that frame, so do the same thing directly (only when it costs nothing).
-	function bank:ClaimFreeBankTab()
-		if not addon.hasBankTabs or not C_Bank.PurchaseBankTab then return end
-		local bankType = Enum.BankType.Character
-		if (C_Bank.FetchNumPurchasedBankTabs(bankType) or 0) > 0 then return end
-		local tabData = C_Bank.FetchNextPurchasableBankTabData(bankType)
-		if tabData and (tabData.tabCost or 1) == 0 then
-			C_Bank.PurchaseBankTab(bankType)
-		end
-	end
+	-- Bank tab purchases (including the free first tab on a new WoW Forever character) are
+	-- restricted to Blizzard code; see the secure purchase buttons in widgets/BagSlots.lua.
 
 	-- Which bank to show first: the account bank when talking to an account banker,
 	-- or when the character bank can't be viewed from here.
@@ -314,7 +305,6 @@ do
 	function bank:PreOpen()
 		self.hooks[BankFrame].Show(BankFrame)
 		if addon.hasBankTabs then
-			self:ClaimFreeBankTab()
 			local bankType = self:GetInitialBankType()
 			local frame = self:GetFrame()
 			if frame.ShowReagentTab and frame.isReagentBank ~= (bankType == Enum.BankType.Account) then

@@ -428,16 +428,13 @@ function containerProto:CreateAccountBankTabButton()
 		return C_Bank.CanViewBank(Enum.BankType.Account)
 			and (C_Bank.FetchNumPurchasedBankTabs(Enum.BankType.Account) or 0) > 0
 	end
-	return self:CreateModuleButton(
+	local button
+	button = self:CreateModuleButton(
 		"A",
 		0,
 		function()
 			if not self.isReagentBank and not HasAccountBank() then
-				if C_Bank.CanPurchaseBankTab and C_Bank.CanPurchaseBankTab(Enum.BankType.Account)
-					and StaticPopupDialogs["CONFIRM_BUY_BANK_TAB"] then
-					PlaySound(SOUNDKIT.IG_MAINMENU_OPTION)
-					StaticPopup_Show("CONFIRM_BUY_BANK_TAB", nil, nil, { bankType = Enum.BankType.Account })
-				end
+				-- Buying the first account tab is done by the secure overlay (see below).
 				return
 			end
 			self:ShowReagentTab(not self.isReagentBank)
@@ -466,6 +463,26 @@ function containerProto:CreateAccountBankTabButton()
 			)
 		end
 	)
+
+	-- Secure overlay that buys the first account bank tab (C_Bank.PurchaseBankTab is restricted).
+	local purchase = addon:CreateSecureBankPurchaseButton(button, Enum.BankType.Account,
+		function(owner) local onEnter = owner:GetScript("OnEnter") if onEnter then onEnter(owner) end end,
+		function(owner) local onLeave = owner:GetScript("OnLeave") if onLeave then onLeave(owner) end end)
+	if purchase then
+		local function Refresh()
+			local canBuy = not HasAccountBank() and C_Bank.CanViewBank(Enum.BankType.Account)
+				and C_Bank.CanPurchaseBankTab and C_Bank.CanPurchaseBankTab(Enum.BankType.Account)
+			purchase:SetShown(canBuy and button:IsVisible() and not InCombatLockdown())
+		end
+		button:HookScript("OnShow", Refresh)
+		button:HookScript("OnHide", function() purchase:Hide() end)
+		local events = CreateFrame("Frame")
+		events:RegisterEvent("BANK_TABS_CHANGED")
+		events:RegisterEvent("PLAYER_MONEY")
+		events:SetScript("OnEvent", Refresh)
+		button.PurchaseButton = purchase
+	end
+	return button
 end
 
 function containerProto:CreateReagentTabButton()

@@ -429,6 +429,27 @@ end
 
 local bankTabButtonClass, bankTabButtonProto
 if addon.hasBankTabs then
+
+	-- C_Bank.PurchaseBankTab is restricted: called from addon code (even via Blizzard's
+	-- confirm popup with addon-made data) it is blocked as "only available to the Blizzard
+	-- UI". Blizzard provides BankPanelPurchaseButtonScriptTemplate for addons: its OnClick
+	-- is Blizzard's own, it reads the bank type from the 'overrideBankType' attribute and
+	-- shows the confirm popup securely. We lay one over our button and only show/hide it;
+	-- never set or wrap its OnClick.
+	function addon:CreateSecureBankPurchaseButton(parent, bankType, onEnter, onLeave)
+		if not C_XMLUtil or not C_XMLUtil.GetTemplateInfo or not C_XMLUtil.GetTemplateInfo("BankPanelPurchaseButtonScriptTemplate") then
+			return nil
+		end
+		local button = CreateFrame("Button", nil, parent, "BankPanelPurchaseButtonScriptTemplate")
+		button:SetAttribute("overrideBankType", bankType)
+		button:SetAllPoints(parent)
+		button:SetFrameLevel(parent:GetFrameLevel() + 5)
+		button:RegisterForClicks("LeftButtonUp")
+		if onEnter then button:HookScript("OnEnter", function() onEnter(parent) end) end
+		if onLeave then button:HookScript("OnLeave", function() onLeave(parent) end) end
+		button:Hide()
+		return button
+	end
 	bankTabButtonClass, bankTabButtonProto = addon:NewClass("BankTabBagButton", "ItemButton", nil, "ABEvent-1.0")
 
 	local function IsTabPurchased(bankType, bag)
@@ -469,9 +490,17 @@ if addon.hasBankTabs then
 		self.UpdateTooltip = self.OnEnter
 
 		self.Count = self.Count or _G[self:GetName().."Count"]
+
+		self.PurchaseButton = addon:CreateSecureBankPurchaseButton(self, self.bankType, self.OnEnter, self.OnLeave)
+	end
+
+	-- Tab 1 is the base bank, not a bag slot: it only shows up here while it is unclaimed.
+	function bankTabButtonProto:IsBaseBank()
+		return self.bagSlotID == 1
 	end
 
 	function bankTabButtonProto:GetHolderInfo()
+		if self:IsBaseBank() then return nil end
 		return GetContainerItemInfo(self.holderBag, self.bagSlotID)
 	end
 
@@ -505,6 +534,9 @@ if addon.hasBankTabs then
 			else
 				self.Count:Hide()
 			end
+		elseif self:IsBaseBank() then
+			icon = [[Interface\Icons\INV_Misc_Bag_10_Blue]]
+			self.Count:Hide()
 		else
 			icon = [[Interface\PaperDoll\UI-PaperDoll-Slot-Bag]]
 			self.Count:Hide()
@@ -518,7 +550,8 @@ if addon.hasBankTabs then
 		self.toPurchase = nil
 		if IsTabPurchased(self.bankType, self.bag) then
 			SetItemButtonTextureVertexColor(self, 1, 1, 1)
-			self.tooltipText = BANK_BAG
+			self.tooltipText = self:IsBaseBank() and L["Bank"] or BANK_BAG
+			if self.PurchaseButton then self.PurchaseButton:Hide() end
 			return
 		end
 		SetItemButtonTextureVertexColor(self, 1, 0.1, 0.1)
@@ -533,6 +566,10 @@ if addon.hasBankTabs then
 			self.toPurchase = true
 		else
 			self.tooltipText = BANK_BAG_PURCHASE
+		end
+		if self.PurchaseButton then
+			-- Showing/hiding is fine out of combat; this frame isn't protected.
+			self.PurchaseButton:SetShown(self.toPurchase and not InCombatLockdown())
 		end
 	end
 
@@ -568,11 +605,9 @@ if addon.hasBankTabs then
 	bankTabButtonProto.OnLeave = bagButtonProto.OnLeave
 
 	function bankTabButtonProto:OnClick(button)
-		if self.toPurchase then
-			if StaticPopupDialogs["CONFIRM_BUY_BANK_TAB"] then
-				PlaySound(SOUNDKIT.IG_MAINMENU_OPTION)
-				StaticPopup_Show("CONFIRM_BUY_BANK_TAB", nil, nil, { bankType = self.bankType })
-			end
+		-- Purchases go through the secure PurchaseButton overlay, never through here.
+		if self.toPurchase or self:IsBaseBank() then
+			return
 		elseif self.hasItem and button == "RightButton" then
 			if not self.isEmpty then
 				EmptyBag(self.bag)
@@ -584,7 +619,7 @@ if addon.hasBankTabs then
 	end
 
 	function bankTabButtonProto:OnDragStart()
-		if self.hasItem then
+		if self.hasItem and not self:IsBaseBank() then
 			PickupContainerItem(self.holderBag, self.bagSlotID)
 		end
 	end
@@ -664,7 +699,9 @@ function addon:CreateBagSlotPanel(container, name, bags, isBank)
 			-- The keyring has no bag slot.
 		elseif bankTabButtonClass and addon.BANK_TAB_TYPE[bag] then
 			-- Bank tab 1 is the base bank and has no bag slot; account tabs are not shown here.
-			if addon.BANK_TAB_TYPE[bag] == Enum.BankType.Character and bag > Enum.BagIndex.CharacterBankTab_1 then
+			local unclaimedBaseBank = bag == Enum.BagIndex.CharacterBankTab_1
+				and (C_Bank.FetchNumPurchasedBankTabs(Enum.BankType.Character) or 0) == 0
+			if addon.BANK_TAB_TYPE[bag] == Enum.BankType.Character and (bag > Enum.BagIndex.CharacterBankTab_1 or unclaimedBaseBank) then
 				local button = bankTabButtonClass:Create(bag)
 				button:SetParent(self)
 				button:SetPoint("TOPLEFT", x, -TOP_PADDING)
