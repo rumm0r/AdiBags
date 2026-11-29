@@ -1,5 +1,11 @@
 package-as: AdiBags
 
+# Release notes shown on the GitHub release (and included in the zip).
+# Update RELEASE_NOTES.md before publishing a new version.
+manual-changelog:
+  filename: RELEASE_NOTES.md
+  markup-type: markdown
+
 externals:
   libs/LibStub: https://repos.wowace.com/wow/libstub/tags/1.0
   libs/CallbackHandler-1.0: https://repos.wowace.com/wow/callbackhandler/trunk/CallbackHandler-1.0
