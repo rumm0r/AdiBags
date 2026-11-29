@@ -32,6 +32,7 @@ local CloseBankFrame = C_Bank and _G.C_Bank.CloseBankFrame or _G.CloseBankFrame
 local SortBags = C_Container and _G.C_Container.SortBags or _G.SortBags
 local SortBankBags = C_Container and _G.C_Container.SortBankBags or _G.SortBankBags
 local SortReagentBankBags = C_Container and _G.C_Container.SortReagentBankBags or _G.SortReagentBankBags
+local SortAccountBankBags = C_Container and _G.C_Container.SortAccountBankBags
 local ipairs = _G.ipairs
 local pairs = _G.pairs
 local setmetatable = _G.setmetatable
@@ -282,9 +283,24 @@ do
 		return self:IsEnabled() and addon:GetInteractingWindow() == "BANKFRAME"
 	end
 
+	-- Bank-tab clients: keep Blizzard's hidden bank frame on the bank type AdiBags is showing.
+	-- Right-click deposits use BankFrame:GetActiveBankType(), and on WoW Forever selecting the
+	-- character tab is also what claims the free first bank tab for a new character.
+	function bank:SetActiveBankType(bankType)
+		if not addon.hasBankTabs or not BankFrame.SetTab or not BankFrame.TabIDToBankType then return end
+		if addon:GetInteractingWindow() ~= "BANKFRAME" then return end
+		for tabID, tabBankType in pairs(BankFrame.TabIDToBankType) do
+			if tabBankType == bankType then
+				return BankFrame:SetTab(tabID)
+			end
+		end
+	end
+
 	function bank:PreOpen()
 		self.hooks[BankFrame].Show(BankFrame)
-		if addon.isRetail and addon.db.profile.autoDeposit and not IsModifierKeyDown() then
+		if addon.hasBankTabs then
+			self:SetActiveBankType(Enum.BankType.Character)
+		elseif addon.hasReagentBank and addon.db.profile.autoDeposit and not IsModifierKeyDown() then
 			DepositReagentBank()
 		end
 	end
@@ -296,7 +312,9 @@ do
 
 	function bank:Sort(isReagentBank)
 		PlaySound(SOUNDKIT.UI_BAG_SORTING_01)
-		if isReagentBank then
+		if isReagentBank and addon.hasBankTabs then
+			if SortAccountBankBags then SortAccountBankBags() end
+		elseif isReagentBank then
 			SortReagentBankBags()
 		else
 			SortBankBags()

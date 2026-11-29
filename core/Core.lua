@@ -28,7 +28,8 @@ local L = addon.L
 --<GLOBALS
 local _G = _G
 local ADDON_LOAD_FAILED = _G.ADDON_LOAD_FAILED
-local BANK_CONTAINER = _G.BANK_CONTAINER or ( Enum.BagIndex and Enum.BagIndex.Bank ) or -1
+local BANK_CONTAINER = addon.BANK_CONTAINER
+local REAGENTBANK_CONTAINER = addon.REAGENTBANK_CONTAINER
 local REAGENTBAG_CONTAINER = ( Enum.BagIndex and Enum.BagIndex.REAGENTBAG_CONTAINER ) or 5
 local CloseWindows = _G.CloseWindows
 local CreateFrame = _G.CreateFrame
@@ -121,8 +122,13 @@ function addon:OnEnable()
 
 	self:RegisterEvent('BAG_UPDATE')
 	self:RegisterEvent('BAG_UPDATE_DELAYED')
-	self:RegisterBucketEvent('PLAYERBANKSLOTS_CHANGED', 0.01, 'BankUpdated')
-	if addon.isRetail then
+	if addon.hasBankTabs then
+		-- Bank tabs are regular containers and fire BAG_UPDATE; only tab purchases need extra handling.
+		self:RegisterBucketEvent('BANK_TABS_CHANGED', 0.1, 'BankTabsChanged')
+	else
+		self:RegisterBucketEvent('PLAYERBANKSLOTS_CHANGED', 0.01, 'BankUpdated')
+	end
+	if addon.hasReagentBank then
 		self:RegisterBucketEvent('PLAYERREAGENTBANKSLOTS_CHANGED', 0.01, 'ReagentBankUpdated')
 	end
 
@@ -336,8 +342,16 @@ end
 local updatedBags = {}
 local updatedBank = { [BANK_CONTAINER] = true }
 local updatedReagentBank = {}
-if addon.isRetail then
+if addon.hasReagentBank then
 	updatedReagentBank = { [REAGENTBANK_CONTAINER] = true }
+end
+
+function addon:BankTabsChanged()
+	-- A bank tab (or, on Forever, a bank bag) was bought or changed: refresh every bank container.
+	local updated = {}
+	for bag in pairs(addon.BAG_IDS.BANK) do updated[bag] = true end
+	self:SendMessage('AdiBags_ForceFullLayout')
+	return self:SendMessage('AdiBags_BagUpdated', updated)
 end
 
 function addon:BAG_UPDATE(event, bag)

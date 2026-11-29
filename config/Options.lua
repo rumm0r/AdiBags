@@ -729,7 +729,7 @@ local function GetOptions()
 		},
 		plugins = {}
 	}
-	if addon.isRetail then
+	if addon.hasReagentBank then
 		options["args"]["bags"]["args"]["automatically"]["args"]["autoDeposit"] = {
 			name = L["Deposit reagents"],
 			desc = L["Automtically deposit all reagents into the reagent bank when you talk to the banker."],

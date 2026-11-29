@@ -66,7 +66,13 @@ do
 
 	function IterateBuiltInContainers()
 		if addon:GetInteractingWindow() == "BANKFRAME" then
-			if addon.isRetail then
+			if addon.hasBankTabs then
+				local last = NUM_TOTAL_EQUIPPED_BAG_SLOTS
+				for id in pairs(addon.BAG_IDS.BANK) do
+					if id > last then last = id end
+				end
+				return iter, last, -1
+			elseif addon.isRetail then
 				return iter, NUM_TOTAL_EQUIPPED_BAG_SLOTS+1 + NUM_BANKBAGSLOTS, -1
 			else
 				return iter, NUM_BAG_SLOTS + NUM_BANKBAGSLOTS, -1

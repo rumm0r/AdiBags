@@ -25,9 +25,11 @@ function addon:SetupDefaultFilters()
 	-- Globals: GetEquipmentSetLocations
 	--<GLOBALS
 	local _G = _G
-	local BANK_CONTAINER = _G.BANK_CONTAINER or ( Enum.BagIndex and Enum.BagIndex.Bank ) or -1
+	local BANK_CONTAINER = addon.BANK_CONTAINER
+	local REAGENTBANK_CONTAINER = addon.REAGENTBANK_CONTAINER
 	local BANK_CONTAINER_INVENTORY_OFFSET = _G.BANK_CONTAINER_INVENTORY_OFFSET
 	local EquipmentManager_UnpackLocation = _G.EquipmentManager_UnpackLocation
+	local EquipmentManager_GetLocationData = _G.EquipmentManager_GetLocationData
 	local format = _G.format
 	local GetContainerItemQuestInfo = C_Container and _G.C_Container.GetContainerItemQuestInfo or _G.GetContainerItemQuestInfo
 	local GetEquipmentSetInfo = _G.C_EquipmentSet.GetEquipmentSetInfo
@@ -116,14 +118,20 @@ function addon:SetupDefaultFilters()
 							if location ~= 0 and location ~= 1 and itemIDs[invId] ~= 0 then
 								local player, bank, bags, voidstorage, slot, container
 								local slotId
-								if addon.isWrath or addon.isCata then
+								if not EquipmentManager_UnpackLocation and EquipmentManager_GetLocationData then
+									-- Newer clients (WoW Forever, Retail 11.2+): table form. Bank items are
+									-- in bank tab containers, so they resolve like bag items.
+									local data = EquipmentManager_GetLocationData(location)
+									player, bags, slot, container = data.isPlayer, data.isBags, data.slot, data.bag
+									bank = data.isBank and not data.isBags
+								elseif addon.isWrath or addon.isCata then
 									player, bank, bags, slot, container  = EquipmentManager_UnpackLocation(location)
 								else
 									player, bank, bags, voidstorage, slot, container  = EquipmentManager_UnpackLocation(location)
 								end
 								if bags and slot and container then
 									slotId = GetSlotId(container, slot)
-								elseif bank and slot then
+								elseif bank and slot and BANK_CONTAINER_INVENTORY_OFFSET then
 									slotId = GetSlotId(BANK_CONTAINER, slot - BANK_CONTAINER_INVENTORY_OFFSET)
 								elseif not (player or voidstorage) or not slot then
 									missing = true

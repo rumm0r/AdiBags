@@ -28,7 +28,8 @@ local assert = _G.assert
 local BACKPACK_CONTAINER = _G.BACKPACK_CONTAINER or ( Enum.BagIndex and Enum.BagIndex.Backpack ) or 0
 local REAGENTBAG_CONTAINER = ( Enum.BagIndex and Enum.BagIndex.REAGENTBAG_CONTAINER ) or 5
 local band = _G.bit.band
-local BANK_CONTAINER = _G.BANK_CONTAINER or ( Enum.BagIndex and Enum.BagIndex.Bank ) or -1
+local BANK_CONTAINER = addon.BANK_CONTAINER
+local REAGENTBANK_CONTAINER = addon.REAGENTBANK_CONTAINER
 local ceil = _G.ceil
 local CreateFrame = _G.CreateFrame
 local format = _G.format
@@ -275,8 +276,11 @@ function containerProto:OnCreate(name, isBank, bagObject)
 		-- Force full layout on sort
 		if isBank then
 			if C_Container then
-				hooksecurefunc(C_Container, 'SortBankBags', ForceFullLayout)
-				hooksecurefunc(C_Container, 'SortReagentBankBags', ForceFullLayout)
+				for _, func in ipairs({ 'SortBankBags', 'SortReagentBankBags', 'SortAccountBankBags' }) do
+					if C_Container[func] then
+						hooksecurefunc(C_Container, func, ForceFullLayout)
+					end
+				end
 			else
 				hooksecurefunc('SortBankBags', ForceFullLayout)
 				hooksecurefunc('SortReagentBankBags', ForceFullLayout)
@@ -341,6 +345,27 @@ end
 end
 
 function containerProto:CreateDepositButton()
+	if addon.hasBankTabs then
+		-- Bank tabs: deposit into whichever bank is being shown, using the per-tab deposit settings.
+		return self:CreateModuleButton(
+			"D",
+			0,
+			function()
+				local bankType = self.isReagentBank and Enum.BankType.Account or Enum.BankType.Character
+				if C_Bank.DoesBankTypeSupportAutoDeposit and not C_Bank.DoesBankTypeSupportAutoDeposit(bankType) then
+					return
+				end
+				C_Bank.AutoDepositItemsIntoBank(bankType)
+			end,
+			function(_, tooltip)
+				if self.isReagentBank then
+					tooltip:AddLine(ACCOUNT_BANK_DEPOSIT_BUTTON_LABEL or DEPOSIT, 1, 1, 1)
+				else
+					tooltip:AddLine(DEPOSIT, 1, 1, 1)
+				end
+			end
+		)
+	end
 	local button = self:CreateModuleAutoButton(
 		"D",
 		0,
@@ -398,7 +423,55 @@ function containerProto:CreateLockButton()
 	)
 end
 
+function containerProto:CreateAccountBankTabButton()
+	local function HasAccountBank()
+		return C_Bank.CanViewBank(Enum.BankType.Account)
+			and (C_Bank.FetchNumPurchasedBankTabs(Enum.BankType.Account) or 0) > 0
+	end
+	return self:CreateModuleButton(
+		"A",
+		0,
+		function()
+			if not self.isReagentBank and not HasAccountBank() then
+				if C_Bank.CanPurchaseBankTab and C_Bank.CanPurchaseBankTab(Enum.BankType.Account)
+					and StaticPopupDialogs["CONFIRM_BUY_BANK_TAB"] then
+					PlaySound(SOUNDKIT.IG_MAINMENU_OPTION)
+					StaticPopup_Show("CONFIRM_BUY_BANK_TAB", nil, nil, { bankType = Enum.BankType.Account })
+				end
+				return
+			end
+			self:ShowReagentTab(not self.isReagentBank)
+		end,
+		function(_, tooltip)
+			if not C_Bank.CanViewBank(Enum.BankType.Account) then
+				tooltip:AddLine(ACCOUNT_BANK_PANEL_TITLE, 1, 1, 1)
+				tooltip:AddLine(ACCOUNT_BANK_ERROR_NO_LOCK, 1, 0.2, 0.2)
+				return
+			end
+			if not HasAccountBank() then
+				tooltip:AddLine(BANKSLOTPURCHASE, 1, 1, 1)
+				tooltip:AddLine(ACCOUNT_BANK_TAB_PURCHASE_PROMPT)
+				local tabData = C_Bank.FetchNextPurchasableBankTabData(Enum.BankType.Account)
+				if tabData then
+					SetTooltipMoney(tooltip, tabData.tabCost, nil, COSTS_LABEL)
+				end
+				return
+			end
+			tooltip:AddLine(
+				format(
+					L['Click to swap between %s and %s.'],
+					ACCOUNT_BANK_PANEL_TITLE:lower(),
+					L["Bank"]:lower()
+				)
+			)
+		end
+	)
+end
+
 function containerProto:CreateReagentTabButton()
+	if addon.hasBankTabs then
+		return self:CreateAccountBankTabButton()
+	end
 	local button
 	button = self:CreateModuleButton(
 		"R",
@@ -517,13 +590,19 @@ end
 function containerProto:ShowReagentTab(show)
 	self:Debug('ShowReagentTab', show)
 
-	self.Title:SetText(show and REAGENT_BANK or L["Bank"])
+	local secondaryTitle = addon.hasBankTabs and ACCOUNT_BANK_PANEL_TITLE or REAGENT_BANK
+	self.Title:SetText(show and secondaryTitle or L["Bank"])
+	if addon.hasBankTabs and self.bagObject and self.bagObject.SetActiveBankType then
+		self.bagObject:SetActiveBankType(show and Enum.BankType.Account or Enum.BankType.Character)
+	end
 	self.BagSlotButton:SetEnabled(not show)
 	if show and self.BagSlotPanel:IsShown() then
 		self.BagSlotPanel:Hide()
 		self.BagSlotButton:SetChecked(false)
 	end
-	BankFrame.selectedTab = show and 2 or 1
+	if not addon.hasBankTabs then
+		BankFrame.selectedTab = show and 2 or 1
+	end
 
 	local previousBags = self:GetBagIds()
 	self.isReagentBank = show
@@ -818,6 +897,12 @@ local function FilterByBag(slotData)
 		name = L['Bank']
 	elseif bag == REAGENTBANK_CONTAINER then
 		name = REAGENT_BANK
+	elseif addon.KEYRING_CONTAINER and bag == addon.KEYRING_CONTAINER then
+		name = KEYRING
+	elseif addon.BANK_TAB_TYPE[bag] == Enum.BankType.Character then
+		name = format(L["Bank bag #%d"], bag - Enum.BagIndex.CharacterBankTab_1 + 1)
+	elseif addon.BANK_TAB_TYPE[bag] == Enum.BankType.Account then
+		name = format("%s #%d", ACCOUNT_BANK_PANEL_TITLE, bag - Enum.BagIndex.AccountBankTab_1 + 1)
 	elseif bag <= NUM_BAG_SLOTS then
 		name = format(L["Bag #%d"], bag)
 	elseif addon.isRetail then

@@ -213,7 +213,7 @@ function mod:UpdateButton_Classic(event, button)
 		local item = Item:CreateFromBagAndSlot(button.bag, button.slot)
 		local level = item and item:GetCurrentItemLevel() or 0
 		if level >= settings.minLevel
-			and (quality ~= LE_ITEM_QUALITY_POOR or not settings.ignoreJunk)
+			and (quality ~= ITEM_QUALITY_POOR or not settings.ignoreJunk)
 			and (loc ~= "" or not settings.equippableOnly)
 			and colorSchemes[settings.colorScheme] ~= nil
 		then

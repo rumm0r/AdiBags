@@ -25,18 +25,42 @@ local addon = LibStub('AceAddon-3.0'):GetAddon(addonName)
 local L = addon.L
 
 -- Constants for detecting WoW version.
-addon.isRetail = WOW_PROJECT_ID == WOW_PROJECT_MAINLINE
+-- WoW Forever reports its own project ID (WOW_PROJECT_CAMELOT, 18) but runs the
+-- Mainline UI and API, so it takes the retail code paths. Content differences
+-- (bank tabs, keyring, no reagent bank) are handled by the feature flags below.
+addon.isForever = _G.WOW_PROJECT_CAMELOT ~= nil and WOW_PROJECT_ID == _G.WOW_PROJECT_CAMELOT
+addon.isRetail = WOW_PROJECT_ID == WOW_PROJECT_MAINLINE or addon.isForever
 addon.isClassic = WOW_PROJECT_ID == WOW_PROJECT_CLASSIC
 addon.isBCC = WOW_PROJECT_ID == WOW_PROJECT_BURNING_CRUSADE_CLASSIC
 addon.isWrath = WOW_PROJECT_ID == WOW_PROJECT_WRATH_CLASSIC
 addon.isCata = WOW_PROJECT_ID == WOW_PROJECT_CATACLYSM_CLASSIC
 
+-- Feature flags.
+-- Bank tabs: each bank tab is its own container (Enum.BagIndex.CharacterBankTab_N /
+-- AccountBankTab_N). There is no legacy BANK_CONTAINER (-1) or reagent bank (-3);
+-- on these clients -1 is the keyring and -3 the account bank tab pseudo-container.
+addon.hasBankTabs = Enum.BagIndex ~= nil and Enum.BagIndex.CharacterBankTab_1 ~= nil
+addon.hasReagentBank = addon.isRetail and not addon.hasBankTabs
+addon.hasKeyring = addon.isForever and Enum.BagIndex.Keyring ~= nil
+	and (not C_ActionBar or not C_ActionBar.ShouldShowKeyring or C_ActionBar.ShouldShowKeyring())
+
+-- Legacy bank container IDs. On bank-tab clients these are set to values that can never be
+-- a real bag, so the old "bag == BANK_CONTAINER" checks are simply never true.
+if addon.hasBankTabs then
+	addon.BANK_CONTAINER = -1000
+	addon.REAGENTBANK_CONTAINER = -1001
+else
+	addon.BANK_CONTAINER = _G.BANK_CONTAINER or ( Enum.BagIndex and Enum.BagIndex.Bank ) or -1
+	addon.REAGENTBANK_CONTAINER = _G.REAGENTBANK_CONTAINER or ( Enum.BagIndex and Enum.BagIndex.Reagentbank ) or -3
+end
+addon.KEYRING_CONTAINER = addon.hasKeyring and Enum.BagIndex.Keyring or nil
+
 --<GLOBALS
 local _G = _G
 local BACKPACK_CONTAINER = _G.BACKPACK_CONTAINER or ( Enum.BagIndex and Enum.BagIndex.Backpack ) or 0
-local REAGENTBAG_CONTAINER = ( Enum.BagIndex and Enum.BagIndex.REAGENTBAG_CONTAINER ) or 5
-local BANK_CONTAINER = _G.BANK_CONTAINER or ( Enum.BagIndex and Enum.BagIndex.Bank ) or -1
-local REAGENTBANK_CONTAINER = _G.REAGENTBANK_CONTAINER or ( Enum.BagIndex and Enum.BagIndex.Reagentbank ) or -3
+local REAGENTBAG_CONTAINER = ( Enum.BagIndex and Enum.BagIndex.ReagentBag ) or 5
+local BANK_CONTAINER = addon.BANK_CONTAINER
+local REAGENTBANK_CONTAINER = addon.REAGENTBANK_CONTAINER
 local NUM_BAG_SLOTS = _G.NUM_BAG_SLOTS
 local NUM_REAGENTBAG_SLOTS = _G.NUM_REAGENTBAG_SLOTS
 local NUM_TOTAL_EQUIPPED_BAG_SLOTS = _G.NUM_TOTAL_EQUIPPED_BAG_SLOTS
@@ -53,7 +77,38 @@ local BANK = {}
 local BANK_ONLY = {}
 local REAGENTBANK_ONLY = {}
 
-if addon.isRetail then
+-- bagID -> Enum.BankType for bank-tab containers
+addon.BANK_TAB_TYPE = {}
+
+if addon.hasBankTabs then
+
+	-- Bags (backpack + equipped bags + reagent bag, then the keyring if present)
+	for i = 1, NUM_TOTAL_EQUIPPED_BAG_SLOTS do BAGS[i] = i end
+	if addon.KEYRING_CONTAINER then
+		BAGS[addon.KEYRING_CONTAINER] = addon.KEYRING_CONTAINER
+	end
+
+	-- Character bank tabs go in the "bank" view, account bank tabs in the
+	-- secondary view (which is the reagent bank view on older clients).
+	-- Tabs that are not purchased simply report 0 slots.
+	for i = 1, 20 do
+		local id = Enum.BagIndex["CharacterBankTab_" .. i]
+		if not id then break end
+		BANK_ONLY[id] = id
+		addon.BANK_TAB_TYPE[id] = Enum.BankType.Character
+	end
+	for i = 1, 20 do
+		local id = Enum.BagIndex["AccountBankTab_" .. i]
+		if not id then break end
+		REAGENTBANK_ONLY[id] = id
+		addon.BANK_TAB_TYPE[id] = Enum.BankType.Account
+	end
+
+	for _, bags in ipairs { BANK_ONLY, REAGENTBANK_ONLY } do
+		for id in pairs(bags) do BANK[id] = id end
+	end
+
+elseif addon.isRetail then
 
 	-- Bags
 	for i = 1, NUM_TOTAL_EQUIPPED_BAG_SLOTS do BAGS[i] = i end

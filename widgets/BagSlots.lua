@@ -30,7 +30,8 @@ local band = _G.bit.band
 local BankFrame = _G.BankFrame
 local BANK_BAG = _G.BANK_BAG
 local BANK_BAG_PURCHASE = _G.BANK_BAG_PURCHASE
-local BANK_CONTAINER = _G.BANK_CONTAINER or ( Enum.BagIndex and Enum.BagIndex.Bank ) or -1
+local BANK_CONTAINER = addon.BANK_CONTAINER
+local REAGENTBANK_CONTAINER = addon.REAGENTBANK_CONTAINER
 local ClearCursor = _G.ClearCursor
 local ContainerIDToInventoryID = C_Container and _G.C_Container.ContainerIDToInventoryID or _G.ContainerIDToInventoryID
 local COSTS_LABEL = _G.COSTS_LABEL
@@ -199,7 +200,8 @@ do
 		wipe(otherBags)
 		local bags = BAG_IDS[BAG_IDS.BANK[bag] and "BANK_ONLY" or "BAGS"]
 		for otherBag in pairs(bags) do
-			if otherBag ~= bag then
+			-- Only keys fit in the keyring, so never use it as a destination.
+			if otherBag ~= bag and otherBag ~= addon.KEYRING_CONTAINER then
 				tinsert(otherBags, otherBag)
 			end
 		end
@@ -207,7 +209,10 @@ do
 			tsort(otherBags)
 			currentBag, currentSlot, numSlots = bag, 0, GetContainerNumSlots(bag)
 			addon:SetGlobalLock(true)
-			swapFrame:RegisterEvent('PLAYERBANKSLOTS_CHANGED')
+			if not addon.hasBankTabs then
+				-- Bank tabs are plain containers and fire BAG_UPDATE.
+				swapFrame:RegisterEvent('PLAYERBANKSLOTS_CHANGED')
+			end
 			swapFrame:RegisterEvent('BAG_UPDATE')
 			swapFrame:Process()
 		end
@@ -410,6 +415,192 @@ function bankButtonProto:OnShow()
 end
 
 --------------------------------------------------------------------------------
+-- Bank tab bag buttons (bank-tab clients such as WoW Forever)
+--
+-- On these clients the bank is made of tabs. Tab 1 is the base bank; tabs 2+ are
+-- bag slots: buying one gives a slot that holds a bag, and the bag's contents
+-- show up as container Enum.BagIndex.CharacterBankTab_N. The bag item itself
+-- lives at (Enum.BagIndex.Characterbanktab, N). Mirrors Blizzard's
+-- BankItemButtonBagMixin, which can't be reused because it expects BankFrame as
+-- its parent.
+--------------------------------------------------------------------------------
+
+local bankTabButtonClass, bankTabButtonProto
+if addon.hasBankTabs then
+	bankTabButtonClass, bankTabButtonProto = addon:NewClass("BankTabBagButton", "ItemButton", nil, "ABEvent-1.0")
+
+	local function IsTabPurchased(bankType, bag)
+		local ids = C_Bank.FetchPurchasedBankTabIDs(bankType)
+		if ids then
+			for _, id in ipairs(ids) do
+				if id == bag then return true end
+			end
+		end
+		return false
+	end
+
+	function bankTabButtonProto:OnCreate(bag)
+		self.bag = bag
+		self.bankType = addon.BANK_TAB_TYPE[bag]
+		if self.bankType == Enum.BankType.Account then
+			self.holderBag = Enum.BagIndex.Accountbanktab
+			self.bagSlotID = bag - Enum.BagIndex.AccountBankTab_1 + 1
+		else
+			self.holderBag = Enum.BagIndex.Characterbanktab
+			self.bagSlotID = bag - Enum.BagIndex.CharacterBankTab_1 + 1
+		end
+
+		self:GetNormalTexture():SetSize(64 * 37 / ITEM_SIZE, 64 * 37 / ITEM_SIZE)
+		self:SetSize(ITEM_SIZE, ITEM_SIZE)
+
+		self:EnableMouse(true)
+		self:RegisterForDrag("LeftButton")
+		self:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+
+		self:SetScript('OnShow', self.OnShow)
+		self:SetScript('OnHide', self.OnHide)
+		self:SetScript('OnEnter', self.OnEnter)
+		self:SetScript('OnLeave', self.OnLeave)
+		self:SetScript('OnDragStart', self.OnDragStart)
+		self:SetScript('OnReceiveDrag', self.OnClick)
+		self:SetScript('OnClick', self.OnClick)
+		self.UpdateTooltip = self.OnEnter
+
+		self.Count = self.Count or _G[self:GetName().."Count"]
+	end
+
+	function bankTabButtonProto:GetHolderInfo()
+		return GetContainerItemInfo(self.holderBag, self.bagSlotID)
+	end
+
+	function bankTabButtonProto:UpdateLock()
+		if addon.globalLock then
+			self:Disable()
+			SetItemButtonDesaturated(self, true)
+		else
+			self:Enable()
+			local info = self:GetHolderInfo()
+			SetItemButtonDesaturated(self, info and info.isLocked or false)
+		end
+	end
+
+	function bankTabButtonProto:Update()
+		local info = self:GetHolderInfo()
+		local icon = info and info.iconFileID
+		self.hasItem = not not icon
+		self.isEmpty = true
+		if self.hasItem then
+			local total, free = GetContainerNumSlots(self.bag), GetContainerNumFreeSlots(self.bag)
+			if total > 0 then
+				self.isEmpty = (total == free)
+				self.Count:SetFormattedText("%d", total-free)
+				if free == 0 then
+					self.Count:SetTextColor(1, 0, 0)
+				else
+					self.Count:SetTextColor(1, 1, 1)
+				end
+				self.Count:Show()
+			else
+				self.Count:Hide()
+			end
+		else
+			icon = [[Interface\PaperDoll\UI-PaperDoll-Slot-Bag]]
+			self.Count:Hide()
+		end
+		SetItemButtonTexture(self, icon)
+		self:UpdateStatus()
+		self:UpdateLock()
+	end
+
+	function bankTabButtonProto:UpdateStatus()
+		self.toPurchase = nil
+		if IsTabPurchased(self.bankType, self.bag) then
+			SetItemButtonTextureVertexColor(self, 1, 1, 1)
+			self.tooltipText = BANK_BAG
+			return
+		end
+		SetItemButtonTextureVertexColor(self, 1, 0.1, 0.1)
+		local numPurchased = C_Bank.FetchNumPurchasedBankTabs(self.bankType) or 0
+		local tabData = C_Bank.FetchNextPurchasableBankTabData(self.bankType)
+		if tabData and self.bagSlotID == numPurchased + 1 then
+			self.tooltipText = strjoin("",
+				BANK_BAG_PURCHASE, "\n",
+				COSTS_LABEL, " ", GetCoinTextureString(tabData.tabCost or 0), "\n",
+				L["Click to purchase"]
+			)
+			self.toPurchase = true
+		else
+			self.tooltipText = BANK_BAG_PURCHASE
+		end
+	end
+
+	function bankTabButtonProto:OnShow()
+		self:RegisterEvent("BAG_UPDATE")
+		self:RegisterEvent("BAG_CONTAINER_UPDATE", "Update")
+		self:RegisterEvent("BANK_TABS_CHANGED", "Update")
+		self:RegisterEvent("PLAYERBANKSLOTS_CHANGED", "Update")
+		self:RegisterEvent("ITEM_LOCK_CHANGED")
+		self:RegisterEvent("PLAYER_MONEY", "UpdateStatus")
+		self:RegisterMessage("AdiBags_GlobalLockChanged", "Update")
+		self:Update()
+	end
+
+	function bankTabButtonProto:OnHide()
+		self:UnregisterAllEvents()
+		self:UnregisterAllMessages()
+	end
+
+	function bankTabButtonProto:OnEnter()
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		if self.hasItem and GameTooltip:SetBagItem(self.holderBag, self.bagSlotID) then
+			if not self.isEmpty then
+				GameTooltip:AddLine(L['Right-click to try to empty this bag.'])
+				GameTooltip:Show()
+			end
+		elseif self.tooltipText then
+			GameTooltip:SetText(self.tooltipText)
+		end
+		CursorUpdate(self)
+	end
+
+	bankTabButtonProto.OnLeave = bagButtonProto.OnLeave
+
+	function bankTabButtonProto:OnClick(button)
+		if self.toPurchase then
+			if StaticPopupDialogs["CONFIRM_BUY_BANK_TAB"] then
+				PlaySound(SOUNDKIT.IG_MAINMENU_OPTION)
+				StaticPopup_Show("CONFIRM_BUY_BANK_TAB", nil, nil, { bankType = self.bankType })
+			end
+		elseif self.hasItem and button == "RightButton" then
+			if not self.isEmpty then
+				EmptyBag(self.bag)
+			end
+		else
+			-- Puts the bag on the cursor into the slot, or picks up the bag in the slot.
+			PickupContainerItem(self.holderBag, self.bagSlotID)
+		end
+	end
+
+	function bankTabButtonProto:OnDragStart()
+		if self.hasItem then
+			PickupContainerItem(self.holderBag, self.bagSlotID)
+		end
+	end
+
+	function bankTabButtonProto:BAG_UPDATE(event, bag)
+		if bag == self.bag then
+			return self:Update()
+		end
+	end
+
+	function bankTabButtonProto:ITEM_LOCK_CHANGED(event, bag, slot)
+		if bag == self.holderBag and slot == self.bagSlotID then
+			return self:Update()
+		end
+	end
+end
+
+--------------------------------------------------------------------------------
 -- Backpack bag panel scripts
 --------------------------------------------------------------------------------
 
@@ -463,11 +654,23 @@ function addon:CreateBagSlotPanel(container, name, bags, isBank)
 
 	tsort(bags)
 	self.buttons = {}
-	local buttonClass = isBank and bankButtonClass or bagButtonClass
+	local buttonClass = isBank and (bankTabButtonClass or bankButtonClass) or bagButtonClass
 	local x = BAG_INSET
 	local height = 0
 	for i, bag in ipairs(bags) do
-		if bag ~= BACKPACK_CONTAINER and bag ~= BANK_CONTAINER and bag ~= REAGENTBANK_CONTAINER and bag ~= bag ~= REAGENTBAG_CONTAINER then
+		if addon.KEYRING_CONTAINER and bag == addon.KEYRING_CONTAINER then
+			-- The keyring has no bag slot.
+		elseif bankTabButtonClass and addon.BANK_TAB_TYPE[bag] then
+			-- Bank tab 1 is the base bank and has no bag slot; account tabs are not shown here.
+			if addon.BANK_TAB_TYPE[bag] == Enum.BankType.Character and bag > Enum.BagIndex.CharacterBankTab_1 then
+				local button = bankTabButtonClass:Create(bag)
+				button:SetParent(self)
+				button:SetPoint("TOPLEFT", x, -TOP_PADDING)
+				button:Show()
+				x = x + ITEM_SIZE + ITEM_SPACING
+				tinsert(self.buttons, button)
+			end
+		elseif bag ~= BACKPACK_CONTAINER and bag ~= BANK_CONTAINER and bag ~= REAGENTBANK_CONTAINER and bag ~= bag ~= REAGENTBAG_CONTAINER then
 			local button = buttonClass:Create(bag)
 			button:SetParent(self)
 			button:SetPoint("TOPLEFT", x, -TOP_PADDING)
