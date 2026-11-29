@@ -404,7 +404,8 @@ function containerProto:CreateSortButton()
 		"S",
 		10,
 		function()
-			addon:CloseAllBags()
+			-- Sort with the windows open. (This used to call addon:CloseAllBags() first, which also
+			-- closed the bank window and so ended the bank session: the bank shut on every sort.)
 			self.bagObject:Sort(self.isReagentBank)
 			self.forceLayout = true
 		end,
