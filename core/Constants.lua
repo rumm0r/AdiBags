@@ -39,7 +39,8 @@ addon.isCata = WOW_PROJECT_ID == WOW_PROJECT_CATACLYSM_CLASSIC
 -- Bank tabs: each bank tab is its own container (Enum.BagIndex.CharacterBankTab_N /
 -- AccountBankTab_N). There is no legacy BANK_CONTAINER (-1) or reagent bank (-3);
 -- on these clients -1 is the keyring and -3 the account bank tab pseudo-container.
-addon.hasBankTabs = Enum.BagIndex ~= nil and Enum.BagIndex.CharacterBankTab_1 ~= nil
+addon.hasBankTabs = addon.isRetail and Enum.BagIndex ~= nil and Enum.BagIndex.CharacterBankTab_1 ~= nil
+	and C_Bank ~= nil and C_Bank.FetchPurchasedBankTabIDs ~= nil
 addon.hasReagentBank = addon.isRetail and not addon.hasBankTabs
 addon.hasKeyring = addon.isForever and Enum.BagIndex.Keyring ~= nil
 	and (not C_ActionBar or not C_ActionBar.ShouldShowKeyring or C_ActionBar.ShouldShowKeyring())
