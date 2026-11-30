@@ -570,7 +570,8 @@ local function GetOptions()
 					},
 					backpack = CreateBagOptions("Backpack", "backpack"),
 					bank = CreateBagOptions("Bank", "bank"),
-					reagentBank = CreateBagOptions("Reagent Bank", "reagentBank"),
+					-- WoW Forever has no reagent bank: these settings style the account bank view there.
+					reagentBank = CreateBagOptions(addon.hasBankTabs and "Account Bank" or "Reagent Bank", "reagentBank"),
 				}
 			},
 			items = {

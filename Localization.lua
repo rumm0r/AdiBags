@@ -123,6 +123,7 @@ L["Lock anchor"] = true
 L["Manual"] = true
 L["Maximum bag height"] = true
 L["Merge free space"] = true
+L["Account Bank"] = true
 L["Recent Items section in the bank"] = true
 L["When enabled, items added to the open bank are first collected in a Recent Items section. When disabled, they go straight into their category."] = true
 L["Show keyring free space"] = true
