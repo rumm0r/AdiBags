@@ -1032,6 +1032,12 @@ function containerProto:UpdateButtons()
 	if not self:HasContentChanged() then
 		return
 	end
+
+	-- Bank: no "Recent Items" holding area. New and moved items go straight into their
+	-- category (a full re-dispatch also refreshes every button whose slot changed).
+	if self.isBank then
+		return self:FullUpdate()
+	end
 	self:Debug('UpdateButtons')
 	local added, removed, changed = self.added, self.removed, self.changed
 	self:SendMessage('AdiBags_PreContentUpdate', self, added, removed, changed)

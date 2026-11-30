@@ -3,13 +3,18 @@
 Unofficial port of [AdiBags](https://github.com/AdiAddons/AdiBags) by Adirelle to WoW Forever (1.60.1, interface 16001).
 Install with WowUp (Get Addons → Install from URL → `https://github.com/rumm0r/adibags`) or unzip both folders into `Interface/AddOns`.
 
-## v1.10.29-forever11
+## v1.10.29-forever12
+
+### Changes
+- The bank no longer has a **Recent Items** section. Items you deposit (or that move around in the bank) go straight into their category. Your bags still use Recent Items as before.
+
+## v1.10.29-forever11 (previous)
 
 ### Fixes
 - Fixed the bank closing when you click its **S** (sort) button, or the backpack's S button while at the bank. Sorting now keeps your windows open.
 - Fixed wrong item icons in the bank after sorting: items the sort swapped could keep showing each other's icon until the bank was reopened.
 
-## v1.10.29-forever10 (previous)
+## v1.10.29-forever10
 
 ### Fixes
 - Fixed the options window failing to open with "DefaultFilters.lua: table index is nil". Item categories that don't exist in WoW Forever (glyphs, gems) are no longer listed, and their "count as trade goods" options are hidden.
