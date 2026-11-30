@@ -590,6 +590,13 @@ local function GetOptions()
 							byQualityAndLevel = L['By quality and item level'],
 						}
 					},
+					bankRecentItems = {
+						name = L['Recent Items section in the bank'],
+						desc = L['When enabled, items added to the open bank are first collected in a Recent Items section. When disabled, they go straight into their category.'],
+						width = 'double',
+						type = 'toggle',
+						order = 110,
+					},
 					quality = {
 						name = L['Quality highlight'],
 						type = 'group',

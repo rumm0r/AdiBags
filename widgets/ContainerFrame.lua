@@ -1033,9 +1033,10 @@ function containerProto:UpdateButtons()
 		return
 	end
 
-	-- Bank: no "Recent Items" holding area. New and moved items go straight into their
-	-- category (a full re-dispatch also refreshes every button whose slot changed).
-	if self.isBank then
+	-- Bank without the "Recent Items" holding area (option, off by default): new and moved
+	-- items go straight into their category (a full re-dispatch also refreshes every button
+	-- whose slot changed).
+	if self.isBank and not addon.db.profile.bankRecentItems then
 		return self:FullUpdate()
 	end
 	self:Debug('UpdateButtons')

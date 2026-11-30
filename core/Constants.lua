@@ -289,6 +289,7 @@ addon.DEFAULT_SETTINGS = {
 		filters = { ['*'] = true },
 		filterPriorities = {},
 		sortingOrder = 'default',
+		bankRecentItems = false, -- off: items added to the open bank go straight into their category
 		modules = { ['*'] = true },
 		virtualStacks = {
 			['*'] = false,

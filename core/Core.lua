@@ -408,7 +408,7 @@ function addon:ConfigChanged(vars)
 		return self:SendMessage('AdiBags_FiltersChanged')
 	else
 		for name in pairs(vars) do
-			if strmatch(name, 'virtualStacks') then
+			if strmatch(name, 'virtualStacks') or name == 'bankRecentItems' then
 				return self:SendMessage('AdiBags_FiltersChanged')
 			elseif strmatch(name, 'bags%.') then
 				local _, bagName = strsplit('.', name)

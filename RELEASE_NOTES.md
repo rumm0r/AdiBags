@@ -6,7 +6,7 @@ Install with WowUp (Get Addons → Install from URL → `https://github.com/rumm
 ## v1.10.29-forever12
 
 ### Changes
-- The bank no longer has a **Recent Items** section. Items you deposit (or that move around in the bank) go straight into their category. Your bags still use Recent Items as before.
+- New option **Recent Items section in the bank** (`/adibags` → Items), off by default. When it's off, items you deposit, or that move around in the bank, go straight into their category instead of collecting in Recent Items. Turn it on to get the old behavior back. Your bags still use Recent Items as before.
 
 ## v1.10.29-forever11 (previous)
 
